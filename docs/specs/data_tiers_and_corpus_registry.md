@@ -32,7 +32,7 @@ One per tier-1 corpus, written only by `src/corpus/manifest.py`:
 ```jsonc
 {
   "corpus": "roundabouthd",
-  "license": "MIT (Bath 1574)",
+  "license": "unconfirmed: MIT listed for software (Bath 1574)",
   "source_root": "/mldata/downloaded_datasets/other/bath_1574",
   "import_recipe": "import_roundabouthd: ...",
   "gt_passes": [],                      // changes made to the GT after import
