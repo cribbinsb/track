@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Scratch dirs that hold run output only
+/tmp/
+/runs/
+
+# IDE / agent state
+.claude/
+.vscode/
+
+# Model export artefacts at repo root
+/*.engine
+/*.onnx
+/*.pb
+/*.torchscript
+/*.mnn
+/*.pt
+/*_ncnn_model/
+/*_saved_model/
+/*.npy
+
+# Logs
+*.log

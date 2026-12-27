@@ -1,0 +1,10 @@
+name: track
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - ffmpeg
+  - pycairo
+  - pip
+  - pip:
+    - -r requirements.txt

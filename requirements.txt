@@ -1,0 +1,9 @@
+lap
+motmetrics
+numpy<2          # motmetrics uses names numpy 2 removed
+opencv-python
+pandas
+pyyaml
+tabulate
+tqdm
+ultralytics

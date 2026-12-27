@@ -1,0 +1,21 @@
+# The default tracker config: a pretrained Ultralytics detector + ByteTrack.
+# Every key is described in src/tracker/ultralytics_backend.py.
+tracker_backend: ultralytics
+
+model: yolo11n.pt          # downloaded by ultralytics on first use
+imgsz: 640
+conf: 0.1                  # keep low-score boxes: ByteTrack's second stage uses them
+iou: 0.7
+
+# Minimum seconds between processed frames. `corpus derive` reads this too:
+# it picks the frame-rate divisor of the tier-2 copies.
+min_time_delta_process: 0.1
+min_time_delta_process(hint:bodycam): 0.06    # moving cameras need a denser grid
+
+tracker_args:
+  tracker_type: bytetrack  # any tracker shipped with ultralytics
+  track_high_thresh: 0.25
+  track_low_thresh: 0.1
+  new_track_thresh: 0.25
+  track_buffer: 30         # processed frames, not seconds
+  match_thresh: 0.8

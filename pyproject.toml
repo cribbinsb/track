@@ -1,0 +1,17 @@
+[project]
+name = "track"
+version = "0.1.0"
+description = "Multi-object tracker evaluation, parameter search and dataset import"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+# The package is importable as `src.` from the repo root, so put the root
+# on sys.path rather than the test file's directory.
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "gpu: needs a GPU and a tracker backend; run by hand",
+    "data: needs the corpora on disk; run by hand",
+]
