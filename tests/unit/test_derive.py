@@ -52,6 +52,37 @@ def test_rewrite_annotation_bdd_sparse_gt():
     assert kept == 200 and dropped == 0
 
 
+def _walk(ids, src_fps):
+    # somebody walks right, .01 of the width in each native frame
+    return [{"frame_id": i + 1, "frame_time": i / src_fps,
+             "objects": {"7": {"box": [i * .01, .2, i * .01 + .1, .6], "class": 0, "conf": 1.0}}} for i in ids]
+
+
+def test_labels_between_the_retained_pictures_are_moved_not_lost():
+    # PersonPath22: labels each 200 ms of 23.976 fps, so on 0, 5, 10, 14, 19, ...
+    fps = 24000 / 1001
+    ids = [int(k * 0.2 * fps + 0.5) for k in range(20)]
+    assert ids[:6] == [0, 5, 10, 14, 19, 24]
+    out, kept, _ = dl.rewrite_annotation({"metadata": {}, "frames": _walk(ids, fps)}, fps, 5, (1280, 720), None, "v")
+    grid = [round(fr["frame_time"] * fps) for fr in out["frames"]]
+    assert grid == list(range(0, ids[-1] + 1, 5))
+    for g, fr in zip(grid, out["frames"]):
+        assert abs(fr["objects"]["7"]["box"][0] - g * .01) < 1e-3   # where they are in that picture
+
+
+def test_no_label_is_made_up_in_a_hole_or_beyond_the_ends():
+    fps = 24.0
+    ids = [2, 7, 12] + [62, 67, 72, 73]        # 2 s without a label
+    out, _, _ = dl.rewrite_annotation({"metadata": {}, "frames": _walk(ids, fps)}, fps, 5, (1280, 720), None, "v")
+    assert [round(fr["frame_time"] * fps) for fr in out["frames"]] == [5, 10, 65, 70]
+
+
+def test_time_cap_holds_for_moved_labels():
+    fps = 24.0
+    out, _, _ = dl.rewrite_annotation({"metadata": {}, "frames": _walk(range(1, 60, 4), fps)}, fps, 5, (1280, 720), 1.0, "v")
+    assert out["frames"][-1]["frame_time"] <= 1.0
+
+
 def test_rewrite_annotation_time_cap():
     d = {"metadata": {"frame_rate": 30.0, "width": 1920, "height": 1080},
          "frames": _frames([i / 30.0 for i in range(9000)])}   # 300s meva

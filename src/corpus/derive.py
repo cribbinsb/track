@@ -92,6 +92,22 @@ def transcode(src, dst, divisor, dims, out_fps, max_seconds, dry_run=False):
                            gop=gop, bf=0, dry_run=dry_run)
 
 
+# Between labels further apart than this nobody knows where things were.
+MAX_LABEL_GAP_S = 1.0
+
+
+def move_boxes(objects, later, share):
+    """The objects of one label with their boxes moved `share` of the way to
+    where another label has them. Who is not in the other stays in place."""
+    moved = {}
+    for name, obj in objects.items():
+        to = later.get(name)
+        if to and obj.get("box") and to.get("box"):
+            obj = dict(obj, box=[round(a + (b - a) * share, 4) for a, b in zip(obj["box"], to["box"])])
+        moved[name] = obj
+    return moved
+
+
 def rewrite_annotation(d, src_fps, divisor, dims, max_seconds, lite_video,
                        hint=None, min_delta=None):
     """Subset an annotation dict to the retained frames + refresh metadata.
@@ -120,21 +136,37 @@ def rewrite_annotation(d, src_fps, divisor, dims, max_seconds, lite_video,
             implied = (len(frames_in) - 1) / span
             if abs(implied - src_fps) > 0.2 * src_fps:
                 dense = False
-    kept, dropped = [], 0
-    for k, fr in enumerate(frames_in):
-        t = fr.get("frame_time", 0.0)
-        if max_seconds is not None and t > max_seconds:
-            dropped += 1
+    at = [(ids[k] - ids[0]) if dense else int(round(fr.get("frame_time", 0.0) * src_fps))
+          for k, fr in enumerate(frames_in)]
+    # Labels need not lie on the retained pictures: PersonPath22 has them on
+    # 0, 5, 10, 14, 19, ... and N=5 retains 0, 5, 10, 15, 20, ... So each
+    # retained picture takes the label nearest to it, moved to its time.
+    # Where labels are dense that is the picture's own, as it stands.
+    nearest = {}
+    for k, idx in enumerate(at):
+        grid = (idx + divisor // 2) // divisor * divisor
+        if grid not in nearest or abs(idx - grid) < abs(at[nearest[grid]] - grid):
+            nearest[grid] = k
+    kept = []
+    for grid, k in sorted(nearest.items()):
+        if max_seconds is not None and max(grid / src_fps, frames_in[k].get("frame_time", 0.0)) > max_seconds:
             continue
-        idx = (ids[k] - ids[0]) if dense else int(round(t * src_fps))
-        if idx % divisor != 0:
-            dropped += 1
-            continue
-        fr = dict(fr)
+        fr = dict(frames_in[k])
+        if at[k] != grid:
+            step = 1 if at[k] < grid else -1
+            other = k + step
+            while 0 <= other < len(at) and at[other] == at[k]:   # two labels of one picture
+                other += step
+            # nothing is made up beyond the first and last label or in a hole
+            if not 0 <= other < len(at) or abs(at[other] - at[k]) > MAX_LABEL_GAP_S * src_fps:
+                continue
+            share = (grid - at[k]) / (at[other] - at[k])
+            fr["objects"] = move_boxes(fr.get("objects") or {}, frames_in[other].get("objects") or {}, share)
         # snap to the same clean grid the transcode restamps the video to
         # (source pts jitter must not leak into eval timing)
-        fr["frame_time"] = round(idx / src_fps, 6)
+        fr["frame_time"] = round(grid / src_fps, 6)
         kept.append(fr)
+    dropped = len(frames_in) - len(kept)
     md["frame_rate"] = src_fps / float(divisor)
     md["width"], md["height"] = dims
     md["original_video"] = lite_video
